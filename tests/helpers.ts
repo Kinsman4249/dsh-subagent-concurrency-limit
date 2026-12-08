@@ -28,7 +28,17 @@ export function step(
   },
 ): Promise<PreStepDecision> {
   status(ctx, agent, 'running')
-  return agentEvents(ctx, agent).waterfall('agent/pre-step', { messages: [], turn: 1, step: 1, signal }, next)
+  // Harness 0.2.2 requires `modelSelection`, which the 0.2.0 payload type does
+  // not declare. Passing a variable skips the excess property check, so one
+  // payload typechecks against both.
+  const payload = {
+    messages: [],
+    turn: 1,
+    step: 1,
+    signal,
+    modelSelection: { provider: 'mock', model: 'mock' },
+  }
+  return agentEvents(ctx, agent).waterfall('agent/pre-step', payload, next)
 }
 
 export function finishTurn(ctx: Context, agent: Agent): void {
@@ -65,12 +75,10 @@ export function toolCall(
       // `deferStart` schedules the publish after the tool returns, like a
       // background job, while keeping the tool call's async context alive.
       const emitStart = () => {
-        startRun(ctx, {
-          runId: SubagentRunId(runId),
-          provider: options.local === false ? 'remote' : 'spawn',
-          id: mockAgent(options.childId ?? `child-${runId}`).id,
-          local: options.local !== false,
-        })
+        startRun(
+          ctx,
+          runInfo(runId, agent.id, mockAgent(options.childId ?? `child-${runId}`).id, options.local !== false),
+        )
       }
       if (options.deferStart) setTimeout(emitStart, 0)
       else emitStart()
@@ -78,6 +86,20 @@ export function toolCall(
     if (options.error !== undefined) return Promise.reject(options.error)
     return Promise.resolve({ isError: false, value: {}, content: [] })
   })
+}
+
+function runInfo(runId: string, parentSessionId: Agent['id'], id: Agent['id'], local: boolean): SubagentRunInfo {
+  // Harness 0.2.2 requires `parentSessionId`, which the 0.2.0 type does not
+  // declare. Returning a variable skips the excess property check, so one
+  // value typechecks against both.
+  const info = {
+    runId: SubagentRunId(runId),
+    provider: local ? 'spawn' : 'remote',
+    parentSessionId,
+    id,
+    local,
+  }
+  return info
 }
 
 const published = new WeakMap<Context, Map<string, SubagentRunInfo>>()
@@ -93,7 +115,7 @@ function startRun(ctx: Context, info: SubagentRunInfo): void {
 }
 
 export function startLocalRun(ctx: Context, runId: string, agentId: Agent['id']): void {
-  startRun(ctx, { runId: SubagentRunId(runId), provider: 'spawn', id: agentId, local: true })
+  startRun(ctx, runInfo(runId, mockAgent(`parent-${runId}`).id, agentId, true))
 }
 
 export function endRun(ctx: Context, runId: string): void {
