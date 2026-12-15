@@ -1,8 +1,7 @@
 import assert from 'node:assert/strict'
 import { afterEach, beforeEach, describe, it } from 'node:test'
 import { Context } from '@deepseek-ai/cordis'
-import type { JobEvent, JobEventListener, JobView } from '@deepseek-ai/dsh-jobs'
-import { JobId } from '@deepseek-ai/dsh-jobs/brand'
+import { JobId, type JobEvent, type JobEventListener, type JobView } from '@deepseek-ai/dsh-jobs'
 import { apply } from '../src/index.ts'
 import { endRun, finishTurn, mockAgent, step, toolCall } from './helpers.ts'
 
