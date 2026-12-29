@@ -7,16 +7,27 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-29
+
 ### Added
 
-- Model-aware sync of DSH's existing `subagent.maxActiveSubagents` setting:
-  DeepSeek V4.1 models default to 3, Qwen4 models default to 5, unknown models
-  default to 3.
-- `config.modelLimits` and `config.defaultMaxActiveSubagents` user overrides
-  merged over the cookbook defaults.
-- Root `agent/pre-step` and default-model sync with duplicate-write suppression.
-- Tests covering defaults, overrides, validation, root/child behavior, and
-  settings-write failure handling.
+- **Model Concurrency Limit** Settings page (`settings.section` in the Settings
+  menu and plugin page) with volatile `Config` schema: dynamic loaded-model
+  catalog, cookbook-tested pre-populated defaults, per-model recursion depth
+  and parallelism inputs, Add model, Save/Discard/Reset, validation, and errors.
+- Model-aware sync of DSH's existing `subagent.maxDepth` and
+  `subagent.maxActiveSubagents` settings: DeepSeek V4.1 models default to depth
+  1 / parallelism 3; Qwen4 models to depth 1 / parallelism 5; unknown models to
+  the plugin defaults (depth 1 / parallelism 3).
+- `config.modelLimits` (model id -> `{ maxDepth, maxActiveSubagents }`),
+  `config.defaultMaxDepth`, and `config.defaultMaxActiveSubagents` user
+  overrides merged over the cookbook defaults.
+- Root `agent/pre-step` and default-model sync with duplicate-write suppression
+  for both fields.
+- Web profile support declared: browser client bundle (`platform: web`), `web`
+  and `desktop` profile scope in harness-bootstrapping.
+- Tests covering defaults, overrides, validation, root/child behavior, both
+  fields, schema parsing, and settings-write failure handling.
 
 ### Changed
 
@@ -27,11 +38,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 - Package renamed to `@Kinsman4249/dsh-subagent-concurrency-limit`; package
   metadata, LICENSE copyright, README, AGENTS.md, icon, and template
   scaffolding normalized for the fork.
+- Visible plugin/UI name is **Model Concurrency Limit**; README title,
+  description, and GitHub metadata updated to match.
 
 ### Removed
 
 - Upstream `ConcurrencyGate`, its jobs integration, and their tests.
-
-## [0.2.0] - pending release
-
-Fork package version 0.2.0; release tag pending.
