@@ -7,6 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.2.2] - 2026-12-29
+
+### Changed
+
+- README, AGENTS.md, and UPSTREAM.md updated to record verified live
+  desktop activation after `plugin_manager set_bundle` recomposition (Host
+  Config schema status `schema`; client settings.section occupant
+  `model-concurrency-limit` active; no restart), package version 0.2.1, locale
+  display metadata, and 10 tests.
+
 ## [0.2.1] - 2026-12-29
 
 ### Added
