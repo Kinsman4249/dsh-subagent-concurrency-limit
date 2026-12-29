@@ -176,7 +176,6 @@ window.__ModuleLoader__.load({
           return Array.from(byModel.values())
         }, [catalog.groups, snapshot.value, extraRows])
 
-        const modelIds = rows.map((row) => row.model)
         const catalogModelIds = catalog.groups.flatMap((group) => (group.models || []).map((model) => model.id))
 
         function displayDefault(key) {

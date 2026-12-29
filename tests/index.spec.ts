@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
 import { afterEach, beforeEach, describe, it } from 'node:test'
 import { Context } from '@deepseek-ai/cordis'
 import type { PreStepDecision } from '@deepseek-ai/dsh-agent'
@@ -106,5 +107,21 @@ describe('Model Concurrency Limit sync', () => {
     await step(ctx, root, QWEN, next)
     assert.equal(entered, true)
     assert.equal(settings.writes.length, 1)
+  })
+
+  it('exposes Model Concurrency Limit display metadata and locale exports', () => {
+    const locale = JSON.parse(readFileSync(new URL('../locale/en.json', import.meta.url), 'utf8')) as {
+      meta?: { title?: string; description?: string }
+    }
+    assert.equal(locale.meta?.title, 'Model Concurrency Limit')
+    assert.match(locale.meta?.description ?? '', /recursion depth and parallelism/)
+    const pkg = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8')) as {
+      exports?: Record<string, string>
+      files?: string[]
+      description?: string
+    }
+    assert.equal(pkg.exports?.['./locale/*.json'], './locale/*.json')
+    assert.ok(pkg.files?.includes('locale/*.json'))
+    assert.match(pkg.description ?? '', /^Model Concurrency Limit/)
   })
 })

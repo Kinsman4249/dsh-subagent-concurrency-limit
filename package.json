@@ -29,6 +29,7 @@
       "default": "./lib/index.js"
     },
     "./icon": "./icon.svg",
+    "./locale/*.json": "./locale/*.json",
     "./package.json": "./package.json",
     "./client": "./client.js"
   },
@@ -39,7 +40,8 @@
     "README.md",
     "LICENSE",
     "icon.svg",
-    "client.js"
+    "client.js",
+    "locale/*.json"
   ],
   "scripts": {
     "build": "tsc -p tsconfig.json",

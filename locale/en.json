@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Model Concurrency Limit",
+    "description": "Sets DeepSeek Harness subagent recursion depth and parallelism limits per model, with tested defaults and a Settings page that lists loaded models dynamically."
+  }
+}
