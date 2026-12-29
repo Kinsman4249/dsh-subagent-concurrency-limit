@@ -1,33 +1,59 @@
-# Subagent model limits
+# Model Concurrency Limit
 
-Subagent model limits is a [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness)
-bundle that keeps DSH's existing `subagent.maxActiveSubagents` setting aligned
-with the tested concurrency limit for the model selected in the root session.
-It does not add a second gate or a new concurrency pool: it writes the existing
-setting through the Host settings service, so subagent tools, Agent Team
-teammates, and other children share one limit.
+**Model Concurrency Limit** is a [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness)
+bundle that keeps DSH's existing `subagent.maxDepth` and
+`subagent.maxActiveSubagents` settings aligned with the tested recursion depth
+and parallelism limit for the model selected in the root session. It does not
+add a second gate or a new concurrency pool: it writes the existing settings
+through the Host settings service, so subagent tools, Agent Team teammates, and
+other children share one native pool.
 
 Package name: `@Kinsman4249/dsh-subagent-concurrency-limit` (upstream package
 `dsh-subagent-concurrency-limit`).
+
+## Settings UI
+
+The page is exposed as **Settings -> Model Concurrency Limit** and is also
+reachable from the plugin's Settings entry on the Plugins page. It uses the
+plugin's config form, so the same values can also be edited in the profile
+patch.
+
+The page:
+
+- shows defaults for models not listed in the per-model table;
+- loads the current provider/model catalog dynamically and lists loaded models;
+- pre-populates the cookbook-tested defaults for known DeepSeek V4.1 and Qwen4
+  models, and lets you add any model id manually;
+- edits recursion depth and parallelism limit per model, with Save, Discard,
+  and per-row Reset to default;
+- writes `defaultMaxDepth`, `defaultMaxActiveSubagents`, and `modelLimits`
+  through the Host configuration form. Reset removes an explicit override so
+  the model falls back to its tested/default value.
+
+The page explains that these values drive **Plugins -> Subagent**: DSH's
+existing recursion-depth and parallelism limits for the root model. Agent Team
+teammates and all subagent children share the same pool.
 
 ## Changes in this fork
 
 - Forked from [blauerberg/dsh-subagent-concurrency-limit](https://github.com/blauerberg/dsh-subagent-concurrency-limit)
   and pinned at commit `0e5519d` (upstream package version 0.1.1).
 - Repurposed the upstream process-wide concurrency gate into a model-aware
-  sync of DSH's existing `subagent.maxActiveSubagents` setting. The upstream
-  `ConcurrencyGate` and its tests were removed.
+  sync of DSH's existing `subagent.maxDepth` and `subagent.maxActiveSubagents`
+  settings. The upstream `ConcurrencyGate` and its tests were removed.
 - Cookbook-tested defaults are built into the plugin: DeepSeek V4.1 models get
-  3 concurrent agents; Qwen4 models get 5; unknown models fall back to 3.
-- `config.modelLimits` and `config.defaultMaxActiveSubagents` let the user
-  override any model limit without editing plugin code.
+  depth 1 / parallelism 3; Qwen4 models get depth 1 / parallelism 5; unknown
+  models fall back to the plugin's default depth/parallelism (1 / 3).
+- Volatile `Config` schema plus a browser Settings page for per-model limits.
+  Overrides can also be set in the profile patch with `config.modelLimits`,
+  `config.defaultMaxDepth`, and `config.defaultMaxActiveSubagents`.
 - Package renamed to `@Kinsman4249/dsh-subagent-concurrency-limit`, package
   author and URLs set to Kinsman4249, LICENSE copyright set to Ethan Antonio
   (Kinsman4249), English-only README, icon added, template scaffolding added,
   AGENTS.md added with the malware-review directive, and tests rewritten for
   the model-aware behavior.
-- DSH compatibility narrowed to `^0.4.0-rc.1`; peer/dev dependencies updated
-  to the DSH 0.4.0-rc.1 packages.
+- Declares `web` and `desktop` profile support in the harness-bootstrapping
+  manifest. The browser Settings page and Host sync are profile-agnostic.
 
 ## Upstream
 
@@ -42,19 +68,20 @@ at commit `0e5519d` (package version 0.1.1) for cybersecurity reasons. The
 automated tooling chain checks downloaded upstream code to prevent upstream
 attacks, and the local repo keeps the reviewed upstream version fixed. Local
 changes on top of the pinned upstream are the normalization plus the
-model-aware setting sync; the upstream concurrency gate behavior is replaced.
+model-aware setting sync and Settings UI; the upstream concurrency gate
+behavior is replaced.
 
 ## DSH compatibility
 
-The table below lists only versions personally tested on the fork changes:
-
-| DSH version | Release/branch to use | Verification notes |
-|---|---|---|
-| 0.4.0-rc.1 (desktop profile) | `main` | Pending live install test after the fork build. `pnpm run check` passes lint, typecheck, 8 tests, and build. |
+| DSH version | Profile | Release/branch to use | Verification notes |
+|---|---|---|---|
+| 0.4.0-rc.1 | desktop | `main` | Fork `pnpm run check` passes Biome lint, typecheck, 9 tests, and build. Live desktop plugin install tested; Host restart pending to load the new client UI and Host schema. |
+| 0.4.0-rc.1 | web | `main` | Declared supported (web client bundle, platform `web`, manifest profiles `["web", "desktop"]`). Live Linux web install/test pending because this machine has no local `web` profile. |
 
 ## Install
 
-Use the profile you run DSH with; replace `<profile>` and paths as needed.
+Use the profile you run DSH with; replace `<profile>` and paths as needed. The
+same bundle installs into `desktop` and `web`.
 
 ### Direct from GitHub
 
@@ -70,72 +97,80 @@ dsh plugin --profile <profile> add <path-to-repo>
 ```
 
 Or use `plugin_manager install_bundle` with the absolute repo path. Restart
-the Host after installing so the plugin row loads.
+the Host after installing so the Host row and browser Settings page load.
 
 ## Configuration
 
-The bundle inserts the row `subagent-concurrency-limit` with empty config.
-Defaults live in the plugin code. Override them by adding a row with the same
+The bundle inserts the row `subagent-concurrency-limit`. Overrides can be set
+from **Settings -> Model Concurrency Limit** or by adding a row with the same
 id to the profile patch (`$DSH_HOME/profiles/<profile>/cordis.patch.yml`):
 
 ```yaml
 - id: subagent-concurrency-limit
   name: '@Kinsman4249/dsh-subagent-concurrency-limit'
   config:
+    defaultMaxDepth: 1
     defaultMaxActiveSubagents: 3
     modelLimits:
-      DeepSeek-V4.1-Flash-1214-oQ2h-ngram-mtp: 3
-      Qwen4-35B-A3B-oQ8e-mtp: 5
+      DeepSeek-V4.1-Flash-1214-oQ2h-ngram-mtp:
+        maxDepth: 1
+        maxActiveSubagents: 3
+      Qwen4-35B-A3B-oQ8e-mtp:
+        maxDepth: 1
+        maxActiveSubagents: 5
 ```
 
 | Setting | Default | Meaning |
 |---|---|---|
-| `defaultMaxActiveSubagents` | `3` | Limit for models not named in `modelLimits` |
-| `modelLimits` | cookbook map | Model id -> positive integer; merged over the defaults |
+| `defaultMaxDepth` | `1` | Recursion-depth fallback for models not named in `modelLimits` |
+| `defaultMaxActiveSubagents` | `3` | Parallelism fallback for models not named in `modelLimits` |
+| `modelLimits` | cookbook map | Model id -> `{ maxDepth, maxActiveSubagents }`; merged over the defaults |
 
 The built-in defaults are:
 
-| Model id | Limit |
-|---|---:|
-| `DeepSeek-V4.1-Flash-1214-oQ2h-ngram-mtp` | 3 |
-| `DeepSeek-V4.1-Flash-1214-oQ2h-177GB-Abliterated-MLX` | 3 |
-| `Qwen4-35B-A3B-MLX-Serve-8bit` | 5 |
-| `Qwen4-35B-A3B-Uncensored-v2-MLX-8bit` | 5 |
-| `Qwen4-35B-A3B-oQ8e-mtp` | 5 |
-| `Qwen4-35B-A3B-Unbound-MLX-8bit` | 5 |
+| Model id | `maxDepth` | `maxActiveSubagents` |
+|---|---:|---:|
+| `DeepSeek-V4.1-Flash-1214-oQ2h-ngram-mtp` | 1 | 3 |
+| `DeepSeek-V4.1-Flash-1214-oQ2h-177GB-Abliterated-MLX` | 1 | 3 |
+| `Qwen4-35B-A3B-MLX-Serve-8bit` | 1 | 5 |
+| `Qwen4-35B-A3B-Uncensored-v2-MLX-8bit` | 1 | 5 |
+| `Qwen4-35B-A3B-oQ8e-mtp` | 1 | 5 |
+| `Qwen4-35B-A3B-Unbound-MLX-8bit` | 1 | 5 |
 
-Invalid values (zero, negative, non-integers, empty model keys) fail at plugin
-load. A user override in `modelLimits` replaces only that model's default; the
-other defaults remain.
+Invalid values (negative depth, zero parallelism, non-integers, empty model
+keys, malformed limit objects) fail at plugin load. A user override in
+`modelLimits` replaces only that model's defaults; the other defaults remain.
+Partial override objects are accepted on the Host and merge over the model's
+existing defaults.
 
 ## Behavior
 
 - On load, the plugin reads `agentDefaultModel.currentSelection()` and syncs
-  `subagent.maxActiveSubagents` when needed.
+  `subagent.maxDepth` and `subagent.maxActiveSubagents` when needed.
 - Before each root `agent/pre-step`, it reads the captured
-  `modelSelection.model` and syncs the same setting. Child/subagent steps do
-  not change the global limit.
-- It reads the current effective value from `ctx.settings.describe()` and
-  writes only when the desired limit differs, so repeated steps do not rewrite
-  the profile.
+  `modelSelection.model` and syncs both settings. Child/subagent steps do not
+  change the global limits.
+- It reads the current effective values from `ctx.settings.describe()` and
+  writes only the fields whose desired values differ, so repeated steps do not
+  rewrite the profile.
 - If a settings write fails, the plugin logs a warning and lets the step
-  continue; the previous limit stays in effect.
+  continue; the previous limits stay in effect.
 - `subagent.maxActiveSubagents` is the shared per-tree pool for every child,
   including spawn/fork subagents, Agent Team teammates, and external children.
   The root agent is excluded from the count. Agent Teams therefore inherit the
-  same limit with no separate team hook.
-- The plugin writes the existing Host setting; it does not replace DSH's
-  admission logic, alter `maxDepth`, or change Agent Team `maxTasks`.
+  same limit with no separate team hook. `subagent.maxDepth` is the existing
+  recursion-depth setting in the same namespace.
 
 ### Limitations
 
-- The limit is global per DSH profile/tree, not a separate counter per model.
-  The root session's selected model sets it; if two root sessions use different
-  models at the same time, the latest root step wins.
+- The limits are global per DSH profile/tree, not a separate counter per model.
+  The root session's selected model sets them; if two root sessions use
+  different models at the same time, the latest root step wins.
 - A child that explicitly selects another model does not change the global
-  limit; its turn still counts against the root model's limit.
-- Manual edits to `subagent.maxActiveSubagents` on the Plugins -> Subagent page
-  are overwritten on the next root step. Use `config.modelLimits` to override
+  limits; its turn still counts against the root model's limits.
+- Manual edits to `subagent.maxDepth` or `subagent.maxActiveSubagents` on the
+  Plugins -> Subagent page are overwritten on the next root step. Use
+  **Settings -> Model Concurrency Limit** or `config.modelLimits` to override
   the tested limits instead.
 - Requires DSH 0.4.0-rc.1 or later and an active Host `settings` service.
 
@@ -144,6 +179,7 @@ other defaults remain.
 ```bash
 pnpm install
 pnpm run check
+node --check client.js
 ```
 
 `check` runs Biome lint, TypeScript typecheck, the tests, and the build.

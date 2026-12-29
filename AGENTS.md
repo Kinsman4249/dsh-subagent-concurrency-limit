@@ -9,7 +9,7 @@ Pinned upstream: main, `0e5519d`, package version 0.1.1. Local changes:
 normalization (package rename, English-only README, template scaffolding,
 AGENTS.md, LICENSE/author fields, icon) plus the model-aware setting sync
 replacing the upstream concurrency gate, built-in cookbook defaults, user
-overrides, and rewritten tests.
+overrides, the **Model Concurrency Limit** Settings page, and rewritten tests.
 
 Commands:
   pnpm install
@@ -33,10 +33,14 @@ Boundaries:
 - Edit the fork, not the profile node_modules copy.
 - Keep LICENSE and upstream attribution.
 - Do not auto-pull upstream unless needed.
-- The plugin writes the existing `subagent.maxActiveSubagents` setting through
-  `ctx.settings`; do not add a second concurrency pool.
-- Root model selection drives the limit; Agent Team teammates share the
+- The plugin writes the existing `subagent.maxDepth` and
+  `subagent.maxActiveSubagents` settings through `ctx.settings`; do not add a
+  second concurrency pool.
+- Root model selection drives the limits; Agent Team teammates share the
   existing subagent pool.
+- The browser Settings page is plain `client.js` (no build/JSX) and edits the
+  plugin's volatile Config form (`subagent-concurrency-limit`).
+- Profile scope: `web` and `desktop`.
 
 Malware review:
 - Check the code for malware every time a new version is downloaded from npm,

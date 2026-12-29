@@ -1,7 +1,7 @@
 {
   "name": "@Kinsman4249/dsh-subagent-concurrency-limit",
   "version": "0.2.0",
-  "description": "Sync DeepSeek Harness subagent.maxActiveSubagents to cookbook-tested per-model limits",
+  "description": "Model Concurrency Limit for DeepSeek Harness: syncs subagent recursion depth and parallelism from the root model with tested defaults (DeepSeek 3, Qwen 5), editable in Settings",
   "license": "MIT",
   "author": "Kinsman4249",
   "repository": {
@@ -29,7 +29,8 @@
       "default": "./lib/index.js"
     },
     "./icon": "./icon.svg",
-    "./package.json": "./package.json"
+    "./package.json": "./package.json",
+    "./client": "./client.js"
   },
   "files": [
     "lib",
@@ -37,7 +38,8 @@
     "CHANGELOG.md",
     "README.md",
     "LICENSE",
-    "icon.svg"
+    "icon.svg",
+    "client.js"
   ],
   "scripts": {
     "build": "tsc -p tsconfig.json",
@@ -57,6 +59,14 @@
   "dsh": {
     "bundle": {
       "patch": "./cordis.patch.yml"
+    },
+    "client": {
+      "platform": "web",
+      "inject": [
+        "@deepseek-ai/dsh-client-ui-settings",
+        "@deepseek-ai/dsh-client-ui-settings-general",
+        "@deepseek-ai/dsh-api-remotes"
+      ]
     }
   },
   "peerDependencies": {
@@ -64,7 +74,8 @@
     "@deepseek-ai/dsh-agent": "^0.4.0-rc.1",
     "@deepseek-ai/dsh-agent-default-model": "^0.4.0-rc.1",
     "@deepseek-ai/dsh-settings": "^0.4.0-rc.1",
-    "@deepseek-ai/dsh-subagent": "^0.4.0-rc.1"
+    "@deepseek-ai/dsh-subagent": "^0.4.0-rc.1",
+    "@deepseek-ai/schemastery": "^3.21.0"
   },
   "devDependencies": {
     "@biomejs/biome": "2.5.12",
@@ -73,6 +84,7 @@
     "@deepseek-ai/dsh-agent-default-model": "0.4.0-rc.1",
     "@deepseek-ai/dsh-settings": "0.4.0-rc.1",
     "@deepseek-ai/dsh-subagent": "0.4.0-rc.1",
+    "@deepseek-ai/schemastery": "3.21.0",
     "@types/node": "^22.20.1",
     "typescript": "^6.0.3"
   },

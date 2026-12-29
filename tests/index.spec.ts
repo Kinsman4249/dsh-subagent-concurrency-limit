@@ -2,13 +2,13 @@ import assert from 'node:assert/strict'
 import { afterEach, beforeEach, describe, it } from 'node:test'
 import { Context } from '@deepseek-ai/cordis'
 import type { PreStepDecision } from '@deepseek-ai/dsh-agent'
-import { apply, DEFAULT_MODEL_LIMITS, limitForModel, resolveConfig } from '../src/index.ts'
+import { apply, Config, DEFAULT_MODEL_LIMITS, limitForModel, resolveConfig } from '../src/index.ts'
 import { flush, mockAgent, mockDefaultModel, mockSettings, step, type MockSettingsState } from './helpers.ts'
 
 const DEEPSEEK = 'DeepSeek-V4.1-Flash-1214-oQ2h-ngram-mtp'
 const QWEN = 'Qwen4-35B-A3B-oQ8e-mtp'
 
-describe('subagent model limit sync', () => {
+describe('Model Concurrency Limit sync', () => {
   let ctx: Context
   let root: ReturnType<typeof mockAgent>
   let settings: MockSettingsState
@@ -21,64 +21,78 @@ describe('subagent model limit sync', () => {
 
   afterEach(() => ctx.fiber.dispose())
 
-  it('defaults DeepSeek to 3, Qwen to 5, and unknown models to 3', () => {
+  it('exports a Config schema whose parsed defaults drive the resolver', () => {
+    const parsed = Config({} as never)
+    const config = resolveConfig(parsed as never)
+    assert.deepEqual(limitForModel(config, DEEPSEEK), { maxDepth: 1, maxActiveSubagents: 3 })
+    assert.deepEqual(limitForModel(config, 'unknown-model'), { maxDepth: 1, maxActiveSubagents: 3 })
+  })
+
+  it('defaults DeepSeek to depth 1 / parallelism 3, Qwen to 1 / 5, unknown to 1 / 3', () => {
     const config = resolveConfig()
-    assert.equal(limitForModel(config, DEEPSEEK), 3)
-    assert.equal(limitForModel(config, QWEN), 5)
-    assert.equal(limitForModel(config, 'unknown-model'), 3)
-    assert.equal(DEFAULT_MODEL_LIMITS[QWEN], 5)
+    assert.deepEqual(limitForModel(config, DEEPSEEK), { maxDepth: 1, maxActiveSubagents: 3 })
+    assert.deepEqual(limitForModel(config, QWEN), { maxDepth: 1, maxActiveSubagents: 5 })
+    assert.deepEqual(limitForModel(config, 'unknown-model'), { maxDepth: 1, maxActiveSubagents: 3 })
+    assert.deepEqual(DEFAULT_MODEL_LIMITS[QWEN], { maxDepth: 1, maxActiveSubagents: 5 })
   })
 
-  it('merges user overrides over the cookbook defaults', () => {
+  it('merges partial user overrides over cookbook defaults', () => {
     const config = resolveConfig({
+      defaultMaxDepth: 2,
       defaultMaxActiveSubagents: 2,
-      modelLimits: { [DEEPSEEK]: 4, [QWEN]: 6 },
+      modelLimits: {
+        [DEEPSEEK]: { maxActiveSubagents: 4 },
+        [QWEN]: { maxDepth: 3, maxActiveSubagents: 6 },
+        'custom-model': { maxDepth: 2, maxActiveSubagents: 7 },
+      },
     })
-    assert.equal(limitForModel(config, DEEPSEEK), 4)
-    assert.equal(limitForModel(config, QWEN), 6)
-    assert.equal(limitForModel(config, 'unknown-model'), 2)
+    assert.deepEqual(limitForModel(config, DEEPSEEK), { maxDepth: 1, maxActiveSubagents: 4 })
+    assert.deepEqual(limitForModel(config, QWEN), { maxDepth: 3, maxActiveSubagents: 6 })
+    assert.deepEqual(limitForModel(config, 'custom-model'), { maxDepth: 2, maxActiveSubagents: 7 })
+    assert.deepEqual(limitForModel(config, 'unknown-model'), { maxDepth: 2, maxActiveSubagents: 2 })
   })
 
-  it('rejects invalid limits and empty model keys', () => {
-    assert.throws(() => resolveConfig({ defaultMaxActiveSubagents: 0 }), /positive safe integer/)
-    assert.throws(() => resolveConfig({ modelLimits: { [QWEN]: 2.5 } }), /positive safe integer/)
-    assert.throws(() => resolveConfig({ modelLimits: { '': 3 } }), /non-empty model ids/)
-    assert.throws(() => resolveConfig({ modelLimits: [] as never }), /object mapping/)
+  it('rejects invalid limits and malformed model maps', () => {
+    assert.throws(() => resolveConfig({ defaultMaxDepth: -1 }), /defaultMaxDepth/)
+    assert.throws(() => resolveConfig({ defaultMaxActiveSubagents: 0 }), /defaultMaxActiveSubagents/)
+    assert.throws(() => resolveConfig({ modelLimits: { [QWEN]: { maxDepth: 1.5 } } }), /maxDepth/)
+    assert.throws(() => resolveConfig({ modelLimits: { [QWEN]: { maxActiveSubagents: 0 } } }), /maxActiveSubagents/)
+    assert.throws(() => resolveConfig({ modelLimits: { '': { maxDepth: 1 } } }), /non-empty model ids/)
+    assert.throws(() => resolveConfig({ modelLimits: [] as never }), /must be an object/)
   })
 
-  it('syncs the default model on apply', async () => {
+  it('syncs both default-model limits on apply', async () => {
     mockDefaultModel(ctx, QWEN)
-    apply(ctx)
+    apply(ctx, { modelLimits: { [QWEN]: { maxDepth: 2, maxActiveSubagents: 5 } } })
     await flush()
-    assert.equal(settings.value.maxActiveSubagents, 5)
+    assert.deepEqual(settings.value, { maxDepth: 2, maxActiveSubagents: 5 })
     assert.equal(settings.writes.length, 1)
     assert.equal(settings.writes[0]?.ns, 'subagent')
   })
 
   it('syncs the root model before each step and skips unchanged writes', async () => {
-    apply(ctx)
+    apply(ctx, { modelLimits: { [QWEN]: { maxDepth: 2, maxActiveSubagents: 5 } } })
     await step(ctx, root, QWEN)
-    assert.equal(settings.value.maxActiveSubagents, 5)
+    assert.deepEqual(settings.value, { maxDepth: 2, maxActiveSubagents: 5 })
     await step(ctx, root, DEEPSEEK)
-    assert.equal(settings.value.maxActiveSubagents, 3)
+    assert.deepEqual(settings.value, { maxDepth: 1, maxActiveSubagents: 3 })
     assert.equal(settings.writes.length, 2)
     await step(ctx, root, DEEPSEEK)
     assert.equal(settings.writes.length, 2)
   })
 
-  it('does not change the limit for non-root child turns', async () => {
-    settings.value.maxActiveSubagents = 3
+  it('does not change limits for non-root child turns', async () => {
     apply(ctx)
     const child = mockAgent('child', 1)
     await step(ctx, child, QWEN)
-    assert.equal(settings.value.maxActiveSubagents, 3)
+    assert.deepEqual(settings.value, { maxDepth: 1, maxActiveSubagents: 8 })
     assert.equal(settings.writes.length, 0)
   })
 
-  it('applies a user override at runtime', async () => {
-    apply(ctx, { modelLimits: { [QWEN]: 4 } })
+  it('applies user overrides at runtime', async () => {
+    apply(ctx, { modelLimits: { [QWEN]: { maxDepth: 2, maxActiveSubagents: 4 } } })
     await step(ctx, root, QWEN)
-    assert.equal(settings.value.maxActiveSubagents, 4)
+    assert.deepEqual(settings.value, { maxDepth: 2, maxActiveSubagents: 4 })
   })
 
   it('continues the step when the settings write fails', async () => {

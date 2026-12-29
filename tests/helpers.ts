@@ -11,14 +11,14 @@ export function mockAgent(id: string, subagentDepth = 0): Agent {
 }
 
 export interface MockSettingsState {
-  value: { maxActiveSubagents: number }
+  value: { maxDepth: number; maxActiveSubagents: number }
   writes: Array<{ ns: string; ops: readonly unknown[] }>
   failWrites?: boolean
 }
 
-export function mockSettings(ctx: Context, initial: number): MockSettingsState {
+export function mockSettings(ctx: Context, initial: number, initialDepth = 1): MockSettingsState {
   const state: MockSettingsState = {
-    value: { maxActiveSubagents: initial },
+    value: { maxDepth: initialDepth, maxActiveSubagents: initial },
     writes: [],
   }
   const service = {
@@ -28,9 +28,9 @@ export function mockSettings(ctx: Context, initial: number): MockSettingsState {
       if (state.failWrites) throw new Error('settings unavailable')
       for (const op of ops) {
         const candidate = op as { op?: string; path?: string[]; value?: number }
-        if (candidate.op === 'set' && candidate.path?.length === 1 && candidate.path[0] === 'maxActiveSubagents') {
-          state.value.maxActiveSubagents = candidate.value as number
-        }
+        if (candidate.op !== 'set' || candidate.path?.length !== 1) continue
+        if (candidate.path[0] === 'maxDepth') state.value.maxDepth = candidate.value as number
+        if (candidate.path[0] === 'maxActiveSubagents') state.value.maxActiveSubagents = candidate.value as number
       }
     },
   }
