@@ -6,7 +6,7 @@ Pinned upstream commit: `0e5519d`
 
 Pinned upstream package version: `0.1.1`
 
-Local package: `@Kinsman4249/dsh-subagent-concurrency-limit` 0.2.1
+Local package: `@Kinsman4249/dsh-subagent-concurrency-limit` 0.2.2
 
 The fork replaces the upstream process-wide concurrency gate with a sync of
 DSH's existing `subagent.maxDepth` and `subagent.maxActiveSubagents` settings
