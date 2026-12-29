@@ -1,6 +1,6 @@
 {
   "name": "@Kinsman4249/dsh-subagent-concurrency-limit",
-  "version": "0.2.1",
+  "version": "0.2.2",
   "description": "Model Concurrency Limit for DeepSeek Harness: syncs subagent recursion depth and parallelism from the root model with tested defaults (DeepSeek 3, Qwen 5), editable in Settings",
   "license": "MIT",
   "author": "Kinsman4249",
