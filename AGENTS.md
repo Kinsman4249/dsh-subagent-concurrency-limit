@@ -9,7 +9,9 @@ Pinned upstream: main, `0e5519d`, package version 0.1.1. Local changes:
 normalization (package rename, English-only README, template scaffolding,
 AGENTS.md, LICENSE/author fields, icon) plus the model-aware setting sync
 replacing the upstream concurrency gate, built-in cookbook defaults, user
-overrides, the **Model Concurrency Limit** Settings page, and rewritten tests.
+overrides, the **Model Concurrency Limit** Settings page, locale/en.json display
+metadata, live desktop Config schema/Settings-slot activation after set_bundle
+recomposition, and rewritten tests (10 tests).
 
 Commands:
   pnpm install
@@ -41,6 +43,12 @@ Boundaries:
 - The browser Settings page is plain `client.js` (no build/JSX) and edits the
   plugin's volatile Config form (`subagent-concurrency-limit`).
 - Profile scope: `web` and `desktop`.
+- Display metadata lives in `locale/en.json` (`meta.title` = Model Concurrency
+  Limit); keep it exported and published with `locale/*.json`.
+- Live activation was verified without restart via `plugin_manager set_bundle`:
+  Host Config schema status `schema` and client settings.section occupant
+  `model-concurrency-limit` active. Record live changes in the workspace undo
+  log; macOS lock prevented a screenshot.
 
 Malware review:
 - Check the code for malware every time a new version is downloaded from npm,

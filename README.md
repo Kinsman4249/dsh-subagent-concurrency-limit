@@ -22,7 +22,10 @@ description, topics, and this README title match.
 The page is exposed as **Settings -> Model Concurrency Limit** and is also
 reachable from the plugin's Settings entry on the Plugins page. It uses the
 plugin's config form, so the same values can also be edited in the profile
-patch.
+patch. Live desktop activation is verified: after a `plugin_manager set_bundle`
+recomposition, the Host reports the plugin Config schema as `schema` and the
+client `settings.section` slot lists the active occupant
+`model-concurrency-limit` (order 35).
 
 The page:
 
@@ -84,7 +87,7 @@ behavior is replaced.
 
 | DSH version | Profile | Release/branch to use | Verification notes |
 |---|---|---|---|
-| 0.4.0-rc.1 | desktop | `main` | Fork `pnpm run check` passes Biome lint, typecheck, 10 tests, and build. Live desktop plugin install tested; Host restart pending to load the new client UI, Host schema, and display title metadata. |
+| 0.4.0-rc.1 | desktop | `main` | Fork `pnpm run check` passes Biome lint, typecheck, 10 tests, and build. Live desktop install and activation verified after `plugin_manager set_bundle` recomposition: Host Config schema status `schema`; client `settings.section` occupant `model-concurrency-limit` active; no restart required. Screenshot and interactive model-switch check pending macOS unlock. |
 | 0.4.0-rc.1 | web | `main` | Declared supported (web client bundle, platform `web`, manifest profiles `["web", "desktop"]`). Live Linux web install/test pending because this machine has no local `web` profile. |
 
 ## Install
