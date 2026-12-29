@@ -7,6 +7,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.2.1] - 2026-12-29
+
+### Added
+
+- exported locale display metadata (`locale/en.json`, `./locale/*.json`
+  export, and published files) with `meta.title` "Model Concurrency Limit" and
+  a matching description; a test asserts the title and package resource
+  declarations.
+
+### Changed
+
+- README documents the display title and updates the test count to 10;
+  GitHub repo description and topics already match Model Concurrency Limit.
+
 ## [0.2.0] - 2026-12-29
 
 ### Added
