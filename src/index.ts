@@ -1,216 +1,117 @@
 /** @module dsh-subagent-concurrency-limit */
 
-import { AsyncLocalStorage } from 'node:async_hooks'
 import type { Context } from '@deepseek-ai/cordis'
+import type { Agent } from '@deepseek-ai/dsh-agent'
 import { delegationDepthOf } from '@deepseek-ai/dsh-subagent'
-import type {} from '@deepseek-ai/dsh-agent'
-import type {} from '@deepseek-ai/dsh-tools'
-import type {} from '@deepseek-ai/dsh-jobs'
-import { ConcurrencyGate } from './concurrency-gate.ts'
+import type {} from '@deepseek-ai/dsh-agent-default-model'
+import type {} from '@deepseek-ai/dsh-settings'
 
 export const name = 'subagent-concurrency-limit'
-export const inject = ['tools']
+export const inject = ['settings']
 
-const DEFAULT_MAX_CONCURRENT_SUBAGENTS = 2
-const DEFAULT_QUEUE_TIMEOUT_MS = 300_000
+/** Cookbook-tested fallback when a model is not listed. */
+export const DEFAULT_MAX_ACTIVE_SUBAGENTS = 3
+
+/** Cookbook-tested per-model limits. User config.modelLimits overlays these. */
+export const DEFAULT_MODEL_LIMITS: Readonly<Record<string, number>> = {
+  'DeepSeek-V4.1-Flash-1214-oQ2h-ngram-mtp': 3,
+  'DeepSeek-V4.1-Flash-1214-oQ2h-177GB-Abliterated-MLX': 3,
+  'Qwen4-35B-A3B-MLX-Serve-8bit': 5,
+  'Qwen4-35B-A3B-Uncensored-v2-MLX-8bit': 5,
+  'Qwen4-35B-A3B-oQ8e-mtp': 5,
+  'Qwen4-35B-A3B-Unbound-MLX-8bit': 5,
+}
+
+const SETTINGS_NAMESPACE = 'subagent'
+const SETTINGS_FIELD = 'maxActiveSubagents'
 
 export interface Config {
-  /** Maximum local non-root turns and observable remote runs at once. */
-  maxConcurrentSubagents?: number
-  /** How long a pool wait may stay queued before failing loudly, in milliseconds. */
-  queueTimeoutMs?: number
-  /** Delegation tool names whose calls are limited. */
-  subagentToolNames?: string[]
+  /** Limit for models not named in modelLimits; defaults to 3. */
+  defaultMaxActiveSubagents?: number
+  /** Per-model overrides merged over the cookbook defaults. */
+  modelLimits?: Record<string, number>
 }
 
-interface Reservation {
-  state: 'open' | 'bound' | 'done'
-  readonly owner: string
-  jobId?: string
+export interface ResolvedConfig {
+  readonly defaultLimit: number
+  readonly modelLimits: Readonly<Record<string, number>>
 }
 
-interface RunState {
-  readonly agentId: string
-  readonly local: boolean
-  readonly reservation?: Reservation
+function positiveSafeInteger(value: unknown, label: string): number {
+  if (typeof value !== 'number' || !Number.isSafeInteger(value) || value < 1) {
+    throw new TypeError(`${label} must be a positive safe integer`)
+  }
+  return value
 }
 
-function resolveConfig(config: Config): {
-  limit: number
-  queueTimeoutMs: number
-  subagentToolNames: ReadonlySet<string>
-} {
-  const limit = config.maxConcurrentSubagents ?? DEFAULT_MAX_CONCURRENT_SUBAGENTS
-  if (!Number.isSafeInteger(limit) || limit < 1) {
-    throw new TypeError('maxConcurrentSubagents must be a positive safe integer')
-  }
-  const queueTimeoutMs = config.queueTimeoutMs ?? DEFAULT_QUEUE_TIMEOUT_MS
-  if (!Number.isSafeInteger(queueTimeoutMs) || queueTimeoutMs < 1 || queueTimeoutMs > 2_147_483_647) {
-    throw new TypeError('queueTimeoutMs must be an integer from 1 to 2147483647')
-  }
-  const names = config.subagentToolNames ?? ['subagent']
-  if (
-    !Array.isArray(names) ||
-    names.length === 0 ||
-    names.some((value) => typeof value !== 'string' || value.length === 0)
-  ) {
-    throw new TypeError('subagentToolNames must contain at least one non-empty string')
-  }
-  return { limit, queueTimeoutMs, subagentToolNames: new Set(names) }
-}
-
-export function apply(ctx: Context, config: Config = {}): void {
-  const { limit, queueTimeoutMs, subagentToolNames } = resolveConfig(config)
-  const gate = new ConcurrencyGate(limit)
-  const startContext = new AsyncLocalStorage<Reservation>()
-  const runs = new Map<string, RunState>()
-  const turns = new Map<string, { key: object; run?: RunState }>()
-  const pending = new Map<string, Set<Reservation>>()
-  const jobs = new Map<string, Reservation>()
-
-  function forgetReservation(reservation: Reservation): void {
-    const owned = pending.get(reservation.owner)
-    owned?.delete(reservation)
-    if (owned?.size === 0) pending.delete(reservation.owner)
-    if (reservation.jobId !== undefined) jobs.delete(reservation.jobId)
-  }
-
-  function releaseReservation(reservation: Reservation): void {
-    if (reservation.state !== 'open') return
-    reservation.state = 'done'
-    forgetReservation(reservation)
-    gate.release(reservation)
-  }
-
-  function releaseTurn(agentId: string): void {
-    const turn = turns.get(agentId)
-    if (turn === undefined) return
-    turns.delete(agentId)
-    gate.release(turn.key)
-  }
-
-  function finishRun(runId: string, run: RunState): void {
-    runs.delete(runId)
-    if (turns.get(run.agentId)?.run === run) releaseTurn(run.agentId)
-    else if (run.reservation !== undefined) gate.release(run.reservation)
-  }
-
-  ctx.effect(
-    () => () => {
-      gate.close()
-      pending.clear()
-      jobs.clear()
-      runs.clear()
-      turns.clear()
-      startContext.disable()
-    },
-    'subagent concurrency limit',
+export function resolveConfig(config: Config = {}): ResolvedConfig {
+  const defaultLimit = positiveSafeInteger(
+    config.defaultMaxActiveSubagents ?? DEFAULT_MAX_ACTIVE_SUBAGENTS,
+    'defaultMaxActiveSubagents',
   )
+  const overrides = config.modelLimits ?? {}
+  if (overrides === null || typeof overrides !== 'object' || Array.isArray(overrides)) {
+    throw new TypeError('modelLimits must be an object mapping model ids to positive safe integers')
+  }
+  const modelLimits: Record<string, number> = { ...DEFAULT_MODEL_LIMITS }
+  for (const [model, value] of Object.entries(overrides)) {
+    if (model.length === 0) throw new TypeError('modelLimits keys must be non-empty model ids')
+    modelLimits[model] = positiveSafeInteger(value, `modelLimits.${model}`)
+  }
+  return { defaultLimit, modelLimits }
+}
 
-  ctx.inject(['jobs'], (jobCtx) => {
-    // JobRegistry.start publishes registration synchronously inside the delegating call.
-    jobCtx.effect(() =>
-      jobCtx.jobs.events.subscribe({ owners: 'scope' }, (event) => {
-        if (event.type === 'registered' && event.job.kind === 'subagent') {
-          const reservation = startContext.getStore()
-          if (reservation?.state !== 'open' || String(event.job.owner) !== reservation.owner) return
-          reservation.jobId = String(event.job.id)
-          jobs.set(reservation.jobId, reservation)
-        } else if (event.type === 'settled') {
-          const reservation = jobs.get(String(event.job.id))
-          if (reservation !== undefined) releaseReservation(reservation)
-        }
-      }),
-    )
-  })
+export function limitForModel(config: ResolvedConfig, model: string | undefined): number {
+  if (model === undefined || !Object.hasOwn(config.modelLimits, model)) return config.defaultLimit
+  return config.modelLimits[model] ?? config.defaultLimit
+}
 
-  ctx.on('tools/execute', async (exec, next) => {
-    if (!subagentToolNames.has(exec.name) || exec.agent === undefined) return next()
+function currentLimit(settings: Context['settings']): unknown {
+  const descriptor = settings.describe().find((row) => row.ns === SETTINGS_NAMESPACE)
+  const value = descriptor?.value
+  if (value === null || typeof value !== 'object' || Array.isArray(value)) return undefined
+  return (value as Record<string, unknown>)[SETTINGS_FIELD]
+}
 
-    const reservation: Reservation = { state: 'open', owner: String(exec.agent.id) }
-    if (delegationDepthOf(exec.agent) === 0) {
-      await gate.enter(reservation, exec.signal, queueTimeoutMs)
-    } else if (!gate.tryEnter(reservation, exec.signal)) {
-      throw new Error('subagent concurrency limit exhausted for nested delegation')
-    }
-    let owned = pending.get(reservation.owner)
-    if (owned === undefined) {
-      owned = new Set()
-      pending.set(reservation.owner, owned)
-    }
-    owned.add(reservation)
+async function syncLimit(ctx: Context, config: ResolvedConfig, model: string | undefined): Promise<void> {
+  const settings = ctx.get('settings')
+  if (settings === undefined) return
+  const desired = limitForModel(config, model)
+  if (currentLimit(settings) === desired) return
+  await settings.mutate(SETTINGS_NAMESPACE, [{ op: 'set', path: [SETTINGS_FIELD], value: desired }])
+}
 
-    try {
-      const result = await startContext.run(reservation, next)
-      // Harness normalizes tool exceptions into error results before returning to this wrapper.
-      if (result.isError) releaseReservation(reservation)
-      return result
-    } catch (error) {
-      releaseReservation(reservation)
-      throw error
-    }
-  })
+/**
+ * Sync DSH's existing subagent.maxActiveSubagents setting to the tested limit
+ * for the root agent's selected model. Agent Team teammates share the same
+ * subagent pool, so no separate team hook is needed.
+ */
+export function apply(ctx: Context, config: Config = {}): void {
+  const resolved = resolveConfig(config)
+  const logger = ctx.logger('subagent-concurrency-limit')
+  let chain: Promise<void> = Promise.resolve()
 
-  ctx.on('subagent/start', (info) => {
-    const reservation = startContext.getStore()
-    const owned = reservation?.state === 'open' ? reservation : undefined
-    if (owned !== undefined) {
-      owned.state = 'bound'
-      forgetReservation(owned)
-    }
-    runs.set(String(info.runId), { agentId: String(info.id), local: info.local, reservation: owned })
-  })
+  const sync = (model: string | undefined): Promise<void> => {
+    chain = chain
+      .then(() => syncLimit(ctx, resolved, model))
+      .catch((error: unknown) => {
+        logger.warn(
+          'failed to sync subagent.maxActiveSubagents for model %s: %s',
+          model ?? '(unknown)',
+          error instanceof Error ? error.message : String(error),
+        )
+      })
+    return chain
+  }
 
-  ctx.on('subagent/end', (info) => {
-    const runId = String(info.runId)
-    const run = runs.get(runId)
-    if (run !== undefined) finishRun(runId, run)
-  })
+  const initial = ctx.get('agentDefaultModel')?.currentSelection()
+  if (initial !== undefined) void sync(initial.model)
 
   ctx.on('agent/pre-step', async (info, next) => {
-    const agentId = String(info.agent.id)
-    if (delegationDepthOf(info.agent) === 0 || turns.has(agentId)) return next()
-
-    let run: RunState | undefined
-    for (const candidate of runs.values()) {
-      if (candidate.local && candidate.agentId === agentId) {
-        run = candidate
-        break
-      }
+    if (delegationDepthOf(info.agent as Agent) === 0) {
+      const model = info.modelSelection?.model
+      await sync(model)
     }
-    const key = run?.reservation ?? {}
-    try {
-      if (run === undefined) {
-        await gate.enter(key, info.signal, queueTimeoutMs)
-      } else if (!gate.tryEnter(key, info.signal)) {
-        // A published child cannot queue behind an ancestor waiting for its result.
-        throw new Error(
-          run.reservation === undefined
-            ? 'subagent concurrency limit exhausted for reservation-less local child turn'
-            : 'subagent concurrency limit reservation was lost',
-        )
-      }
-      turns.set(agentId, { key, run })
-      const decision = await next()
-      if (decision.kind === 'reject') releaseTurn(agentId)
-      return decision
-    } catch (error) {
-      if (turns.get(agentId)?.key === key) releaseTurn(agentId)
-      else gate.release(key)
-      throw error
-    }
-  })
-
-  ctx.on('agent/status', (info) => {
-    if (info.status === 'idle') releaseTurn(String(info.agent.id))
-  })
-
-  ctx.on('agent/disposed', (info) => {
-    const agentId = String(info.agent.id)
-    releaseTurn(agentId)
-    for (const [runId, run] of runs) {
-      if (run.local && run.agentId === agentId) finishRun(runId, run)
-    }
-    for (const reservation of pending.get(agentId) ?? []) releaseReservation(reservation)
+    return next()
   })
 }

@@ -1,8 +1,7 @@
-# Limit locally executing child-agent turns without counting the root agent.
+# Sync DSH's existing subagent.maxActiveSubagents setting to the tested limit
+# for the root agent's selected model. Cookbook defaults live in src/index.ts;
+# override them by adding config.modelLimits or defaultMaxActiveSubagents here.
 - insert:
     - id: subagent-concurrency-limit
-      name: dsh-subagent-concurrency-limit
-      config:
-        maxConcurrentSubagents: 2
-        subagentToolNames:
-          - subagent
+      name: '@Kinsman4249/dsh-subagent-concurrency-limit'
+      config: {}

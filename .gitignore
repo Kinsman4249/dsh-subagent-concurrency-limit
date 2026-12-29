@@ -147,3 +147,6 @@ dist
 lib/
 _tmp_*/
 tmp/
+
+.DS_Store
+handoff.md

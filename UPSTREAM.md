@@ -1,0 +1,16 @@
+# Upstream
+
+Upstream repository: [blauerberg/dsh-subagent-concurrency-limit](https://github.com/blauerberg/dsh-subagent-concurrency-limit)
+
+Pinned upstream commit: `0e5519d`
+
+Pinned upstream package version: `0.1.1`
+
+Local package: `@Kinsman4249/dsh-subagent-concurrency-limit` 0.2.0
+
+The fork replaces the upstream process-wide concurrency gate with a sync of
+DSH's existing `subagent.maxActiveSubagents` setting based on the root
+session's selected model. Cookbook-tested defaults are built in and can be
+overridden through plugin config.
+
+Upstream attribution is kept in README.md, this file, and the git history.

@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="36" height="36" viewBox="0 0 36 36" role="img" aria-label="Subagent concurrency limits">
+  <rect x="6" y="8" width="10" height="5" rx="1.5" fill="#46507F"/>
+  <rect x="6" y="17" width="10" height="5" rx="1.5" fill="#46507F"/>
+  <rect x="20" y="8" width="10" height="5" rx="1.5" fill="#7180CF"/>
+  <rect x="20" y="17" width="10" height="5" rx="1.5" fill="#7180CF"/>
+  <path d="M6 27 H30" stroke="#46507F" stroke-width="2" stroke-linecap="round"/>
+</svg>
