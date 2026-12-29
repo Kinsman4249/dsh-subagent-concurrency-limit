@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.2.3] - 2026-12-29
+
+### Changed
+
+- package.json and UPSTREAM.md now record local package version 0.2.3; README, AGENTS, and the live activation docs remain current.
+
 ## [0.2.2] - 2026-12-29
 
 ### Changed
