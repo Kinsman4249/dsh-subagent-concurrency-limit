@@ -87,6 +87,7 @@ behavior is replaced.
 
 | DSH version | Profile | Release/branch to use | Verification notes |
 |---|---|---|---|
+| 0.4.0-rc.2 | desktop | `main` | `pnpm run check` passes Biome lint, typecheck, 10 tests, and build. Live desktop activation after recomposition: Host Config schema status `schema`; client `settings.section` occupant `model-concurrency-limit` active; profile patch shows `maxDepth: 1` / `maxActiveSubagents: 3`. Screenshot and interactive model-switch check not exercised. |
 | 0.4.0-rc.1 | desktop | `main` | Fork `pnpm run check` passes Biome lint, typecheck, 10 tests, and build. Live desktop install and activation verified after `plugin_manager set_bundle` recomposition: Host Config schema status `schema`; client `settings.section` occupant `model-concurrency-limit` active; no restart required. Screenshot and interactive model-switch check pending macOS unlock. |
 | 0.4.0-rc.1 | web | `main` | Declared supported (web client bundle, platform `web`, manifest profiles `["web", "desktop"]`). Live Linux web install/test pending because this machine has no local `web` profile. |
 
