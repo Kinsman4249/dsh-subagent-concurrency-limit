@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-31
+
+### Changed
+
+- Local package version now tracks release tags (0.2.4 for v0.2.4); release workflow validates and stamps npm plugin versions.
+
 ## [0.2.4] - 2026-12-29
 
 ### Changed
