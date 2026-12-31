@@ -5,7 +5,7 @@ blauerberg/dsh-subagent-concurrency-limit. `origin` is the Kinsman4249 fork,
 `upstream` is blauerberg/dsh-subagent-concurrency-limit. The local package
 name is `@Kinsman4249/dsh-subagent-concurrency-limit`.
 
-Pinned upstream: main, `0e5519d`, package version 0.1.1. Local changes:
+Pinned upstream: main, `0e5519d`, upstream package version 0.1.1. Local changes:
 normalization (package rename, English-only README, template scaffolding,
 AGENTS.md, LICENSE/author fields, icon) plus the model-aware setting sync
 replacing the upstream concurrency gate, built-in cookbook defaults, user

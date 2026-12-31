@@ -76,7 +76,7 @@ README, the git history, and UPSTREAM.md.
 ## Pinning for cybersecurity
 
 This repo pins upstream fork [blauerberg/dsh-subagent-concurrency-limit](https://github.com/blauerberg/dsh-subagent-concurrency-limit)
-at commit `0e5519d` (package version 0.1.1) for cybersecurity reasons. The
+at pinned commit `0e5519d` (upstream package version 0.1.1) for cybersecurity reasons. The
 automated tooling chain checks downloaded upstream code to prevent upstream
 attacks, and the local repo keeps the reviewed upstream version fixed. Local
 changes on top of the pinned upstream are the normalization plus the
